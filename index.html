@@ -707,16 +707,14 @@ async function avviaDettatura() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { avviso('Dettatura non disponibile qui: usa il microfono della tastiera.'); return; }
 
-  // Nell'app installata il riconoscimento non chiede il microfono da solo:
-  // lo chiediamo esplicitamente, poi chiudiamo subito la registrazione.
+  // Proviamo a farci dare il microfono: nell'app installata la richiesta può
+  // essere respinta anche quando il riconoscimento vocale funziona lo stesso,
+  // quindi un rifiuto qui non ferma il tentativo.
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
     try {
       const flusso = await navigator.mediaDevices.getUserMedia({ audio: true });
       flusso.getTracks().forEach(t => t.stop());
-    } catch (err) {
-      avviso('Microfono bloccato da Android: Impostazioni → App → Appunti → Autorizzazioni → Microfono.');
-      return;
-    }
+    } catch (err) { /* proseguiamo comunque */ }
   }
 
   recog = new SR();
@@ -736,7 +734,7 @@ async function avviaDettatura() {
     if (e.error === 'no-speech' || e.error === 'aborted') return;
     inAscolto = false;
     if (e.error === 'not-allowed') {
-      avviso('Microfono negato per questo indirizzo. Nell\'app: menu ⋮ → Informazioni sito → Autorizzazioni.');
+      avviso('Microfono negato all\'app. Intanto puoi dettare col microfono della tastiera: tocca il testo.');
     } else if (e.error === 'service-not-allowed') {
       avviso('Motore vocale non disponibile: controlla che "Riconoscimento e sintesi vocale Google" sia attivo tra le app.');
     } else if (e.error === 'network') {
