@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14594A">
+<title>Appunti</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<style>
+  :root {
+    --paper: #EAECE6;
+    --surface: #FFFFFF;
+    --ink: #16211D;
+    --muted: #6A7570;
+    --line: #D5D9D1;
+    --accent: #14594A;
+    --accent-soft: #E0EAE5;
+    --rec: #B33A2B;
+    --alta: #B33A2B;
+    --media: #C2703D;
+    --bassa: #6A7570;
+    --serif: ui-serif, Georgia, "Noto Serif", "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.45; overscroll-behavior-y: contain; }
+  button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+  input, textarea, select { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  header { position: sticky; top: 0; z-index: 20; background: var(--paper); padding: calc(env(safe-area-inset-top) + 14px) 16px 0; border-bottom: 1px solid var(--line); }
+  .titlebar { display: flex; align-items: center; gap: 8px; }
+  h1 { font-family: var(--serif); font-size: 25px; font-weight: 600; letter-spacing: -0.01em; margin: 0; flex: 1; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); flex: 0 0 auto; }
+  .icon-btn:active { background: var(--accent-soft); color: var(--accent); }
+  .sync-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; margin-right: 4px; }
+  .sync-dot.ok { background: var(--accent); }
+  .sync-dot.pending { background: var(--media); }
+
+  .tabs { display: flex; gap: 24px; margin-top: 10px; }
+  .tab { padding: 9px 0 11px; font-size: 15px; color: var(--muted); border-bottom: 2px solid transparent; }
+  .tab[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+
+  .search { position: relative; margin: 12px 0 0; }
+  .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .search input { width: 100%; padding: 10px 12px 10px 38px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; outline: none; }
+  .search input:focus { border-color: var(--accent); }
+  .subhead { padding-bottom: 10px; }
+
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 10px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; white-space: nowrap; }
+  .chip .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  main { padding: 14px 16px 150px; }
+  .sec-title { font-family: var(--serif); font-size: 17px; margin: 4px 0 10px; display: flex; align-items: baseline; gap: 8px; }
+  .sec-title span { font-family: var(--sans); font-size: 12px; color: var(--muted); font-weight: 400; }
+  .sec + .sec { margin-top: 26px; }
+
+  .card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px 13px 18px; margin-bottom: 10px; overflow: hidden; }
+  .card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c, var(--line)); }
+  .meta { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); margin-bottom: 5px; flex-wrap: wrap; }
+  .meta .proj { font-weight: 600; color: var(--c, var(--muted)); }
+  .pill { padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 11px; font-weight: 600; }
+  .pill.alta { color: var(--alta); }
+  .pill.media { color: var(--media); }
+  .pill.bassa { color: var(--bassa); }
+  .scaduto { color: var(--alta); font-weight: 600; }
+  .body-text { white-space: pre-wrap; word-break: break-word; }
+  .body-text.clamp { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .fatto .body-text { text-decoration: line-through; color: var(--muted); }
+
+  .task-row { display: flex; gap: 12px; align-items: flex-start; }
+  .check { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line); flex: 0 0 auto; margin-top: 2px; display: grid; place-items: center; color: transparent; }
+  .fatto .check { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .thumbs { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+  .thumb { width: 58px; height: 58px; border-radius: 9px; overflow: hidden; border: 1px solid var(--line); background: var(--paper); display: grid; place-items: center; position: relative; flex: 0 0 auto; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb .ext { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .actions { display: flex; gap: 4px; justify-content: flex-end; margin-top: 8px; }
+  .actions button { padding: 7px; border-radius: 9px; color: var(--muted); }
+  .actions button:active { background: var(--paper); }
+
+  .empty { text-align: center; color: var(--muted); padding: 40px 24px; }
+  .empty strong { display: block; font-family: var(--serif); font-size: 18px; color: var(--ink); margin-bottom: 6px; }
+
+  .fabs { position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 22px); display: flex; flex-direction: column; gap: 12px; align-items: center; z-index: 30; }
+  .fab { border-radius: 50%; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(20,33,29,.22); }
+  .fab-write { width: 50px; height: 50px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+  .fab-talk { width: 66px; height: 66px; background: var(--accent); color: #fff; }
+  .fab:active { transform: scale(.94); }
+
+  .sheet { position: fixed; inset: 0; z-index: 50; background: var(--paper); display: flex; flex-direction: column; }
+  .sheet-bar { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 10px) 12px 10px; border-bottom: 1px solid var(--line); }
+  .sheet-bar button { padding: 8px 12px; border-radius: 10px; font-size: 15px; }
+  .sheet-bar .title { font-family: var(--serif); font-size: 17px; }
+  .btn-primary { background: var(--accent); color: #fff; font-weight: 600; }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 12px 16px 20px; }
+
+  .seg { display: flex; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 3px; margin-bottom: 6px; }
+  .seg button { flex: 1; padding: 9px; border-radius: 9px; font-size: 14px; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; font-weight: 600; }
+
+  #editorText { width: 100%; min-height: 170px; resize: none; border: none; outline: none; background: transparent; font-size: 17px; line-height: 1.5; padding: 6px 0; }
+  .interim { color: var(--muted); font-style: italic; min-height: 22px; }
+  .rec-badge { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--rec); font-weight: 600; padding: 4px 0; }
+  .rec-badge .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--rec); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+  @media (prefers-reduced-motion: reduce) { .rec-badge .pulse { animation: none; } }
+
+  .field { margin-top: 14px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .field input[type="datetime-local"], .field input[type="text"], .field input[type="url"], .field input[type="password"] {
+    width: 100%; padding: 11px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; outline: none;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
+  .switch small { display: block; color: var(--muted); font-size: 12px; }
+  .toggle { width: 50px; height: 30px; border-radius: 999px; background: var(--line); position: relative; flex: 0 0 auto; transition: background .15s; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .toggle[aria-pressed="true"] { background: var(--accent); }
+  .toggle[aria-pressed="true"]::after { transform: translateX(20px); }
+
+  .toolbar { display: flex; gap: 10px; align-items: center; padding: 10px 16px calc(env(safe-area-inset-bottom) + 14px); border-top: 1px solid var(--line); background: var(--surface); }
+  .tool { display: inline-flex; align-items: center; gap: 8px; padding: 11px 15px; border-radius: 12px; border: 1px solid var(--line); font-size: 14px; }
+  .tool:active { background: var(--paper); }
+  .tool-mic { background: var(--accent); color: #fff; border-color: var(--accent); flex: 1; justify-content: center; font-weight: 600; }
+  .tool-mic.on { background: var(--rec); border-color: var(--rec); }
+
+  .att { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .att .thumb { overflow: visible; }
+  .att .thumb img, .att .thumb .ext { border-radius: 8px; }
+  .att .thumb button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 13px; line-height: 1; }
+
+  .box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .box h3 { font-family: var(--serif); font-size: 16px; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+  .row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .btn { padding: 10px 14px; border-radius: 11px; border: 1px solid var(--line); font-size: 14px; }
+  .btn-solid { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .btn-danger { color: var(--alta); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 100px); transform: translateX(-50%); z-index: 90; background: var(--ink); color: #fff; padding: 11px 16px; border-radius: 12px; font-size: 14px; max-width: 88vw; text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="titlebar">
+    <h1 id="pageTitle">Oggi</h1>
+    <span class="sync-dot" id="syncDot" title="Stato archiviazione"></span>
+    <button class="icon-btn" id="btnSettings" aria-label="Impostazioni">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H1a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 2.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H7a1.7 1.7 0 0 0 1-1.5V1a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V7a1.7 1.7 0 0 0 1.5 1H23a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" transform="translate(0.5 0.5) scale(0.95)"/></svg>
+    </button>
+  </div>
+  <div class="tabs">
+    <button class="tab" id="tabHome" aria-selected="true">Oggi</button>
+    <button class="tab" id="tabNotes" aria-selected="false">Appunti</button>
+  </div>
+  <div class="subhead hidden" id="subhead">
+    <div class="search">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Cerca negli appunti" autocomplete="off">
+    </div>
+    <div class="chips" id="filterChips"></div>
+  </div>
+</header>
+
+<main>
+  <div id="viewHome">
+    <section class="sec">
+      <div class="sec-title">In agenda <span id="agendaCount"></span></div>
+      <div id="agendaList"></div>
+    </section>
+    <section class="sec">
+      <div class="sec-title">Da fare <span id="todoCount"></span></div>
+      <div id="todoList"></div>
+    </section>
+  </div>
+  <div id="viewNotes" class="hidden">
+    <div id="notesList"></div>
+  </div>
+</main>
+
+<div class="fabs">
+  <button class="fab fab-write" id="fabWrite" aria-label="Scrivi">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+  </button>
+  <button class="fab fab-talk" id="fabTalk" aria-label="Detta">
+    <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
+  </button>
+</div>
+
+<!-- Editor -->
+<div class="sheet hidden" id="sheet">
+  <div class="sheet-bar">
+    <button id="btnCancel">Annulla</button>
+    <span class="title" id="editorTitle">Nuovo</span>
+    <button class="btn-primary" id="btnSave">Salva</button>
+  </div>
+  <div class="sheet-body">
+    <div class="seg">
+      <button id="segNota" aria-pressed="true">Appunto</button>
+      <button id="segTask" aria-pressed="false">Task</button>
+    </div>
+    <div class="chips" id="editorChips"></div>
+    <textarea id="editorText" placeholder="Scrivi qui…"></textarea>
+    <div class="interim" id="interim"></div>
+    <div id="recBadge" class="rec-badge hidden"><span class="pulse"></span> In ascolto…</div>
+
+    <div id="taskFields" class="hidden">
+      <div class="field">
+        <label>Priorità</label>
+        <div class="seg" id="prioSeg">
+          <button data-p="alta" aria-pressed="false">Alta</button>
+          <button data-p="media" aria-pressed="true">Media</button>
+          <button data-p="bassa" aria-pressed="false">Bassa</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="editorWhen">Data e ora</label>
+        <input type="datetime-local" id="editorWhen">
+      </div>
+      <div class="switch">
+        <div>
+          Promemoria su Calendar
+          <small>Crea un evento sul calendario dell'account collegato al progetto.</small>
+        </div>
+        <button class="toggle" id="toggleRem" aria-pressed="false" aria-label="Promemoria su Calendar"></button>
+      </div>
+    </div>
+
+    <div class="att" id="attList"></div>
+  </div>
+  <div class="toolbar">
+    <button class="tool tool-mic" id="btnMic">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
+      <span id="micLabel">Detta</span>
+    </button>
+    <button class="tool" id="btnImage" aria-label="Aggiungi immagine">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5L5 20"/></svg>
+    </button>
+    <button class="tool" id="btnFile" aria-label="Aggiungi documento">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.05 12.2 20.2a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"/></svg>
+    </button>
+  </div>
+  <input type="file" id="inputImage" accept="image/*" multiple class="hidden">
+  <input type="file" id="inputFile" multiple class="hidden">
+</div>
+
+<!-- Impostazioni -->
+<div class="sheet hidden" id="settings">
+  <div class="sheet-bar">
+    <button id="btnCloseSettings">Chiudi</button>
+    <span class="title">Impostazioni</span>
+    <span style="width:64px"></span>
+  </div>
+  <div class="sheet-body">
+    <div id="projBoxes"></div>
+
+    <div class="box">
+      <h3>Nuovo progetto</h3>
+      <div class="field">
+        <label for="npNome">Nome</label>
+        <input type="text" id="npNome" placeholder="Es. Trading" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="npEndpoint">Indirizzo dello script (Drive di destinazione)</label>
+        <input type="url" id="npEndpoint" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="npChiave">Chiave</label>
+        <input type="text" id="npChiave" placeholder="La stessa scritta nello script" autocomplete="off">
+      </div>
+      <div class="row-btns">
+        <button class="btn btn-solid" id="npAdd">Crea progetto</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>Trasloco su un altro telefono</h3>
+      <div class="hint">Copia la configurazione qui, incollala nell'app sul telefono nuovo, poi premi Ripristina: appunti, task e allegati tornano dal Drive.</div>
+      <div class="row-btns">
+        <button class="btn" id="btnExportCfg">Copia configurazione</button>
+        <button class="btn" id="btnImportCfg">Incolla configurazione</button>
+        <button class="btn btn-solid" id="btnRestore">Ripristina da Drive</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>Archiviazione</h3>
+      <div id="syncStatus" class="hint"></div>
+      <div class="row-btns">
+        <button class="btn" id="btnSyncNow">Invia adesso</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="./db.js"></script>
+<script>
+const COLORI = ['#2E6E8E', '#C2703D', '#6B5B95', '#4A7C3F', '#B04A6A', '#5C6670'];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const $ = id => document.getElementById(id);
+
+let progetti = [];
+let elementi = [];
+let vista = 'home';
+let filtro = 'all';
+let query = '';
+let bozza = null;
+let urlTemp = [];
+let sincronizzando = false;
+
+/* ----------------------------- Avvio ------------------------------ */
+async function init() {
+  progetti = await DB.all('projects');
+  elementi = await DB.all('items');
+  disegnaFiltri();
+  disegna();
+  aggiornaStatoSync();
+  await leggiCondivisioni();
+  sincronizza(true);
+}
+
+function progettoDi(id) { return progetti.find(p => p.id === id); }
+
+/* ----------------------------- Utilità ---------------------------- */
+function fmtData(ts) {
+  return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
+}
+function fmtQuando(iso) {
+  const d = new Date(iso);
+  const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+  const g = new Date(d); g.setHours(0, 0, 0, 0);
+  const giorni = Math.round((g - oggi) / 86400000);
+  const ora = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(d);
+  if (giorni === 0) return 'Oggi ' + ora;
+  if (giorni === 1) return 'Domani ' + ora;
+  if (giorni === -1) return 'Ieri ' + ora;
+  return new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }).format(d) + ' ' + ora;
+}
+function liberaUrl() { urlTemp.forEach(URL.revokeObjectURL); urlTemp = []; }
+
+function miniatura(a) {
+  const d = document.createElement('div');
+  d.className = 'thumb';
+  if (a.blob && a.tipo && a.tipo.startsWith('image/')) {
+    const url = URL.createObjectURL(a.blob);
+    urlTemp.push(url);
+    const img = document.createElement('img');
+    img.src = url; img.alt = a.nome;
+    d.appendChild(img);
+  } else {
+    const ext = (a.nome || 'file').split('.').pop().slice(0, 4);
+    d.innerHTML = '<span class="ext">' + ext + '</span>';
+  }
+  return d;
+}
+
+function bottoneIcona(label, path, azione) {
+  const b = document.createElement('button');
+  b.setAttribute('aria-label', label);
+  b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
+  b.onclick = azione;
+  return b;
+}
+const ICONA_CONDIVIDI = 'M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7 M12 3v13 M8 7l4-4 4 4';
+const ICONA_CESTINO = 'M4 7h16 M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2 M6 7l1 13h10l1-13';
+
+/* --------------------------- Disegno ------------------------------ */
+function disegna() {
+  liberaUrl();
+  $('viewHome').classList.toggle('hidden', vista !== 'home');
+  $('viewNotes').classList.toggle('hidden', vista !== 'note');
+  $('subhead').classList.toggle('hidden', vista !== 'note');
+  $('pageTitle').textContent = vista === 'home' ? 'Oggi' : 'Appunti';
+  $('tabHome').setAttribute('aria-selected', String(vista === 'home'));
+  $('tabNotes').setAttribute('aria-selected', String(vista === 'note'));
+  if (vista === 'home') disegnaHome(); else disegnaAppunti();
+}
+
+function disegnaHome() {
+  const task = elementi.filter(e => e.tipo === 'task' && !e.fatto);
+  const conData = task.filter(t => t.scadenza).sort((a, b) => new Date(a.scadenza) - new Date(b.scadenza));
+  const pesi = { alta: 0, media: 1, bassa: 2 };
+  const senzaData = task.filter(t => !t.scadenza).sort((a, b) => (pesi[a.priorita] ?? 1) - (pesi[b.priorita] ?? 1) || b.aggiornato - a.aggiornato);
+
+  const agenda = $('agendaList'); agenda.innerHTML = '';
+  $('agendaCount').textContent = conData.length ? conData.length : '';
+  if (!conData.length) agenda.innerHTML = '<div class="empty">Nessun promemoria in programma.</div>';
+  conData.forEach(t => agenda.appendChild(cardTask(t)));
+
+  const todo = $('todoList'); todo.innerHTML = '';
+  $('todoCount').textContent = senzaData.length ? senzaData.length : '';
+  if (!senzaData.length) todo.innerHTML = '<div class="empty">Niente in attesa.</div>';
+  senzaData.forEach(t => todo.appendChild(cardTask(t)));
+}
+
+function cardTask(t) {
+  const p = progettoDi(t.progetto);
+  const el = document.createElement('article');
+  el.className = 'card' + (t.fatto ? ' fatto' : '');
+  if (p) el.style.setProperty('--c', p.colore);
+
+  const riga = document.createElement('div');
+  riga.className = 'task-row';
+
+  const check = document.createElement('button');
+  check.className = 'check';
+  check.setAttribute('aria-label', 'Segna come fatto');
+  check.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 6 6L20 6"/></svg>';
+  check.onclick = e => { e.stopPropagation(); completa(t); };
+  riga.appendChild(check);
+
+  const corpo = document.createElement('div');
+  corpo.style.flex = '1';
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  let html = '<span class="proj">' + (p ? p.nome : 'Senza progetto') + '</span>';
+  if (t.priorita) html += '<span class="pill ' + t.priorita + '">' + t.priorita + '</span>';
+  if (t.scadenza) {
+    const passato = new Date(t.scadenza) < new Date();
+    html += '<span class="' + (passato ? 'scaduto' : '') + '">' + fmtQuando(t.scadenza) + '</span>';
+  }
+  if (t.promemoria) html += '<span>· su Calendar</span>';
+  meta.innerHTML = html;
+  corpo.appendChild(meta);
+
+  const testo = document.createElement('div');
+  testo.className = 'body-text clamp';
+  testo.textContent = t.testo;
+  corpo.appendChild(testo);
+
+  riga.appendChild(corpo);
+  el.appendChild(riga);
+  el.onclick = () => apriEditor(t);
+  return el;
+}
+
+function disegnaAppunti() {
+  const lista = $('notesList');
+  lista.innerHTML = '';
+  const q = query.trim().toLowerCase();
+  const visibili = elementi
+    .filter(e => e.tipo === 'nota')
+    .filter(e => filtro === 'all' || e.progetto === filtro)
+    .filter(e => !q || (e.testo || '').toLowerCase().includes(q))
+    .sort((a, b) => b.aggiornato - a.aggiornato);
+
+  if (!visibili.length) {
+    lista.innerHTML = '<div class="empty"><strong>Nessun appunto qui</strong>Tocca il microfono per dettare, la matita per scrivere.</div>';
+    return;
+  }
+
+  visibili.forEach(n => {
+    const p = progettoDi(n.progetto);
+    const el = document.createElement('article');
+    el.className = 'card';
+    if (p) el.style.setProperty('--c', p.colore);
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.innerHTML = '<span class="proj">' + (p ? p.nome : 'Senza progetto') + '</span><span>·</span><span>' + fmtData(n.aggiornato) + '</span>' + (n.sincronizzato ? '' : '<span>· da inviare</span>');
+    el.appendChild(meta);
+
+    if (n.testo) {
+      const t = document.createElement('div');
+      t.className = 'body-text clamp';
+      t.textContent = n.testo;
+      el.appendChild(t);
+    }
+
+    if (n.allegati && n.allegati.length) {
+      const th = document.createElement('div');
+      th.className = 'thumbs';
+      n.allegati.forEach(a => th.appendChild(miniatura(a)));
+      el.appendChild(th);
+    }
+
+    const act = document.createElement('div');
+    act.className = 'actions';
+    act.appendChild(bottoneIcona('Condividi', ICONA_CONDIVIDI, e => { e.stopPropagation(); condividi(n); }));
+    act.appendChild(bottoneIcona('Elimina', ICONA_CESTINO, e => { e.stopPropagation(); elimina(n); }));
+    el.appendChild(act);
+
+    el.onclick = () => apriEditor(n);
+    lista.appendChild(el);
+  });
+}
+
+function disegnaFiltri() {
+  const box = $('filterChips');
+  box.innerHTML = '';
+  const mk = (label, valore, colore) => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.setAttribute('aria-pressed', String(filtro === valore));
+    b.innerHTML = (colore ? '<span class="dot" style="background:' + colore + '"></span>' : '') + label;
+    b.onclick = () => { filtro = valore; disegnaFiltri(); disegna(); };
+    box.appendChild(b);
+  };
+  mk('Tutti', 'all', null);
+  progetti.forEach(p => mk(p.nome, p.id, p.colore));
+}
+
+/* --------------------------- Editor ------------------------------- */
+function progettoPredefinito() {
+  if (filtro !== 'all' && progettoDi(filtro)) return filtro;
+  const ultimo = localStorage.getItem('ultimoProgetto');
+  if (ultimo && progettoDi(ultimo)) return ultimo;
+  return progetti[0] ? progetti[0].id : null;
+}
+
+function apriEditor(el, prefill, opts) {
+  bozza = el
+    ? Object.assign({}, el, { allegati: [...(el.allegati || [])] })
+    : {
+        tipo: (opts && opts.tipo) || (vista === 'home' ? 'task' : 'nota'),
+        testo: (prefill && prefill.testo) || '',
+        progetto: progettoPredefinito(),
+        priorita: 'media',
+        scadenza: '',
+        fatto: false,
+        promemoria: false,
+        allegati: (prefill && prefill.allegati) || [],
+      };
+
+  $('editorTitle').textContent = el ? 'Modifica' : 'Nuovo';
+  $('editorText').value = bozza.testo;
+  $('interim').textContent = '';
+  $('editorWhen').value = bozza.scadenza ? isoLocale(bozza.scadenza) : '';
+  $('toggleRem').setAttribute('aria-pressed', String(!!bozza.promemoria));
+  segnaTipo(bozza.tipo);
+  segnaPriorita(bozza.priorita || 'media');
+  disegnaChipEditor();
+  disegnaAllegati();
+  $('sheet').classList.remove('hidden');
+  if (!el && !(opts && opts.noFocus)) setTimeout(() => $('editorText').focus(), 80);
+}
+
+function isoLocale(iso) {
+  const d = new Date(iso);
+  const off = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - off).toISOString().slice(0, 16);
+}
+
+function segnaTipo(tipo) {
+  bozza.tipo = tipo;
+  $('segNota').setAttribute('aria-pressed', String(tipo === 'nota'));
+  $('segTask').setAttribute('aria-pressed', String(tipo === 'task'));
+  $('taskFields').classList.toggle('hidden', tipo !== 'task');
+}
+
+function segnaPriorita(p) {
+  bozza.priorita = p;
+  [...$('prioSeg').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === p)));
+}
+
+function disegnaChipEditor() {
+  const box = $('editorChips');
+  box.innerHTML = '';
+  progetti.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.setAttribute('aria-pressed', String(bozza.progetto === p.id));
+    b.innerHTML = '<span class="dot" style="background:' + p.colore + '"></span>' + p.nome;
+    b.onclick = () => { bozza.progetto = p.id; disegnaChipEditor(); };
+    box.appendChild(b);
+  });
+}
+
+function disegnaAllegati() {
+  const box = $('attList');
+  box.innerHTML = '';
+  bozza.allegati.forEach(a => {
+    const t = miniatura(a);
+    const x = document.createElement('button');
+    x.textContent = '×';
+    x.setAttribute('aria-label', 'Rimuovi allegato');
+    x.onclick = () => { bozza.allegati = bozza.allegati.filter(v => v !== a); disegnaAllegati(); };
+    t.appendChild(x);
+    box.appendChild(t);
+  });
+}
+
+function chiudiEditor() {
+  fermaDettatura();
+  $('sheet').classList.add('hidden');
+  bozza = null;
+}
+
+async function salva() {
+  bozza.testo = $('editorText').value.trim();
+  if (!bozza.testo && !bozza.allegati.length) { chiudiEditor(); return; }
+
+  const quando = $('editorWhen').value;
+  bozza.scadenza = bozza.tipo === 'task' && quando ? new Date(quando).toISOString() : '';
+  bozza.promemoria = bozza.tipo === 'task' && !!bozza.scadenza && $('toggleRem').getAttribute('aria-pressed') === 'true';
+
+  const ora = Date.now();
+  const el = Object.assign({}, bozza, {
+    id: bozza.id || uid(),
+    creato: bozza.creato || ora,
+    aggiornato: ora,
+    sincronizzato: false,
+  });
+
+  try {
+    await DB.put('items', el);
+  } catch (e) {
+    avviso('Spazio esaurito: rimuovi qualche allegato e riprova.');
+    return;
+  }
+  if (el.progetto) localStorage.setItem('ultimoProgetto', el.progetto);
+
+  elementi = elementi.filter(x => x.id !== el.id);
+  elementi.push(el);
+  chiudiEditor();
+  disegna();
+  sincronizza(true);
+}
+
+async function completa(t) {
+  const el = Object.assign({}, t, { fatto: !t.fatto, aggiornato: Date.now(), sincronizzato: false });
+  await DB.put('items', el);
+  elementi = elementi.map(x => x.id === el.id ? el : x);
+  disegna();
+  sincronizza(true);
+}
+
+async function elimina(n) {
+  if (!confirm('Eliminare questo appunto? La copia su Drive resta.')) return;
+  await DB.del('items', n.id);
+  elementi = elementi.filter(x => x.id !== n.id);
+  disegna();
+}
+
+async function condividi(n) {
+  const p = progettoDi(n.progetto);
+  const testo = (p ? '[' + p.nome + '] ' : '') + (n.testo || '');
+  const files = (n.allegati || []).filter(a => a.blob).map(a => new File([a.blob], a.nome, { type: a.tipo }));
+  try {
+    if (navigator.canShare && files.length && navigator.canShare({ files })) await navigator.share({ text: testo, files });
+    else if (navigator.share) await navigator.share({ text: testo });
+    else { await navigator.clipboard.writeText(testo); avviso('Copiato negli appunti'); }
+  } catch (e) { /* annullata */ }
+}
+
+/* --------------------------- Dettatura ---------------------------- */
+let recog = null, inAscolto = false;
+
+function avviaDettatura() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { avviso('Dettatura non disponibile qui: usa il microfono della tastiera.'); return; }
+  recog = new SR();
+  recog.lang = 'it-IT';
+  recog.continuous = true;
+  recog.interimResults = true;
+
+  recog.onresult = e => {
+    let parziale = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) accodaTesto(t); else parziale += t;
+    }
+    $('interim').textContent = parziale;
+  };
+  recog.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      inAscolto = false;
+      avviso('Permesso microfono negato. Concedilo nelle impostazioni del sito.');
+    } else if (e.error === 'network') {
+      inAscolto = false;
+      avviso('La dettatura richiede una connessione attiva.');
+    }
+  };
+  recog.onend = () => {
+    if (inAscolto) { try { recog.start(); } catch (err) { /* già attivo */ } }
+    else statoDettatura(false);
+  };
+
+  inAscolto = true;
+  try { recog.start(); statoDettatura(true); }
+  catch (err) { inAscolto = false; statoDettatura(false); }
+}
+
+function fermaDettatura() {
+  inAscolto = false;
+  if (recog) { try { recog.stop(); } catch (e) {} }
+  statoDettatura(false);
+  $('interim').textContent = '';
+}
+
+function statoDettatura(on) {
+  $('btnMic').classList.toggle('on', on);
+  $('micLabel').textContent = on ? 'Stop' : 'Detta';
+  $('recBadge').classList.toggle('hidden', !on);
+}
+
+function accodaTesto(pezzo) {
+  const ta = $('editorText');
+  let testo = pezzo.trim();
+  if (!testo) return;
+  const attuale = ta.value;
+  const spazio = attuale && !/\s$/.test(attuale);
+  if (!attuale || /[.!?\n]\s*$/.test(attuale)) testo = testo.charAt(0).toUpperCase() + testo.slice(1);
+  ta.value = attuale + (spazio ? ' ' : '') + testo;
+  ta.scrollTop = ta.scrollHeight;
+}
+
+/* --------------------------- Allegati ----------------------------- */
+async function comprimi(file) {
+  const bitmap = await createImageBitmap(file);
+  const max = 1600;
+  const scala = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  if (scala === 1 && file.size < 900 * 1024) { bitmap.close(); return file; }
+  const c = document.createElement('canvas');
+  c.width = Math.round(bitmap.width * scala);
+  c.height = Math.round(bitmap.height * scala);
+  c.getContext('2d').drawImage(bitmap, 0, 0, c.width, c.height);
+  bitmap.close();
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+  return blob && blob.size < file.size ? blob : file;
+}
+
+async function aggiungiFile(lista) {
+  for (const f of lista) {
+    let blob = f;
+    if (f.type && f.type.startsWith('image/')) {
+      try { blob = await comprimi(f); } catch (e) { blob = f; }
+    }
+    bozza.allegati.push({ id: uid(), nome: f.name || ('allegato-' + Date.now()), tipo: f.type || blob.type || '', blob });
+  }
+  disegnaAllegati();
+}
+
+/* ------------------ Condivisioni in arrivo da Android -------------- */
+async function leggiCondivisioni() {
+  let voci = [];
+  try { voci = await DB.all('inbox'); } catch (e) { return; }
+  if (!voci.length) return;
+  await DB.clear('inbox');
+
+  const testi = [];
+  const allegati = [];
+  voci.forEach(v => {
+    [v.title, v.text, v.url].filter(Boolean).forEach(t => testi.push(t));
+    (v.files || []).forEach(f => allegati.push({ id: uid(), nome: f.name, tipo: f.type, blob: f.blob }));
+  });
+
+  if (history.replaceState) history.replaceState(null, '', location.pathname);
+  apriEditor(null, { testo: testi.join('\n'), allegati }, { tipo: 'nota' });
+}
+
+/* ------------------------ Archiviazione --------------------------- */
+function base64(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1]);
+    r.onerror = () => rej(new Error('lettura fallita'));
+    r.readAsDataURL(blob);
+  });
+}
+
+async function chiama(endpoint, payload) {
+  const r = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    redirect: 'follow',
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return await r.json();
+}
+
+async function sincronizza(silenzioso) {
+  if (sincronizzando || !navigator.onLine) { aggiornaStatoSync(); return; }
+  const daInviare = elementi.filter(e => !e.sincronizzato);
+  if (!daInviare.length) { aggiornaStatoSync(); return; }
+
+  sincronizzando = true;
+  aggiornaStatoSync('invio in corso…');
+  let inviati = 0, falliti = 0;
+
+  for (const p of progetti) {
+    if (!p.endpoint || !p.chiave) continue;
+    const suoi = daInviare.filter(e => e.progetto === p.id);
+    if (!suoi.length) continue;
+
+    try {
+      const payload = { chiave: p.chiave, azione: 'salva', elementi: [] };
+      for (const e of suoi) {
+        const allegati = [];
+        for (const a of (e.allegati || [])) {
+          if (a.fileId) allegati.push({ nome: a.nome, tipo: a.tipo, fileId: a.fileId });
+          else if (a.blob) allegati.push({ nome: a.nome, tipo: a.tipo, dati: await base64(a.blob) });
+        }
+        payload.elementi.push({
+          id: e.id, tipo: e.tipo, progetto: p.nome, testo: e.testo,
+          priorita: e.priorita || '', scadenza: e.scadenza || '',
+          fatto: !!e.fatto, promemoria: !!e.promemoria,
+          creato: e.creato, aggiornato: e.aggiornato,
+          eventId: e.eventId || '', allegati,
+        });
+      }
+
+      const r = await chiama(p.endpoint, payload);
+      if (!r.ok) { falliti += suoi.length; if (!silenzioso) avviso('Errore da ' + p.nome + ': ' + r.errore); continue; }
+
+      for (const c of (r.confermati || [])) {
+        const el = elementi.find(x => x.id === c.id);
+        if (!el) continue;
+        el.sincronizzato = true;
+        el.eventId = c.eventId || '';
+        if (c.allegati) {
+          el.allegati = (el.allegati || []).map((a, i) => Object.assign({}, a, { fileId: (c.allegati[i] || {}).fileId || a.fileId }));
+        }
+        await DB.put('items', el);
+        inviati++;
+      }
+    } catch (err) {
+      falliti += suoi.length;
+      if (!silenzioso) avviso('Nessuna risposta da ' + p.nome + '. Riprovo più tardi.');
+    }
+  }
+
+  sincronizzando = false;
+  aggiornaStatoSync();
+  disegna();
+  if (!silenzioso && inviati && !falliti) avviso('Archiviati ' + inviati + ' elementi.');
+}
+
+function aggiornaStatoSync(messaggio) {
+  const inCoda = elementi.filter(e => !e.sincronizzato).length;
+  const dot = $('syncDot');
+  dot.classList.toggle('ok', inCoda === 0);
+  dot.classList.toggle('pending', inCoda > 0);
+  dot.title = inCoda ? inCoda + ' da inviare' : 'Tutto archiviato';
+  const st = $('syncStatus');
+  if (st) st.textContent = messaggio || (inCoda ? inCoda + ' elementi in attesa di essere archiviati.' : 'Tutto archiviato su Drive.');
+}
+
+async function ripristina() {
+  const configurati = progetti.filter(p => p.endpoint && p.chiave);
+  if (!configurati.length) { avviso('Configura prima almeno un progetto.'); return; }
+  if (!confirm('Scarico appunti e task da Drive. Quelli già presenti sul telefono vengono sovrascritti. Procedo?')) return;
+
+  let totale = 0;
+  for (const p of configurati) {
+    try {
+      avviso('Ripristino ' + p.nome + '…');
+      const r = await chiama(p.endpoint, { chiave: p.chiave, azione: 'ripristina' });
+      if (!r.ok) { avviso('Errore su ' + p.nome + ': ' + r.errore); continue; }
+
+      for (const remoto of r.elementi) {
+        const allegati = [];
+        for (const a of (remoto.allegati || [])) {
+          if (!a.fileId) continue;
+          try {
+            const f = await chiama(p.endpoint, { chiave: p.chiave, azione: 'allegato', fileId: a.fileId });
+            if (!f.ok) continue;
+            const byte = Uint8Array.from(atob(f.dati), c => c.charCodeAt(0));
+            allegati.push({ id: uid(), nome: f.nome, tipo: f.tipo, fileId: a.fileId, blob: new Blob([byte], { type: f.tipo }) });
+          } catch (e) { /* allegato saltato */ }
+        }
+
+        const el = {
+          id: remoto.id, tipo: remoto.tipo, progetto: p.id, testo: remoto.testo,
+          priorita: remoto.priorita, scadenza: remoto.scadenza, fatto: remoto.fatto,
+          promemoria: remoto.promemoria, eventId: remoto.eventId,
+          creato: remoto.creato, aggiornato: remoto.aggiornato,
+          allegati, sincronizzato: true,
+        };
+        await DB.put('items', el);
+        totale++;
+      }
+    } catch (err) {
+      avviso('Nessuna risposta da ' + p.nome + '.');
+    }
+  }
+
+  elementi = await DB.all('items');
+  disegna();
+  aggiornaStatoSync();
+  avviso('Ripristinati ' + totale + ' elementi.');
+}
+
+/* --------------------------- Progetti ----------------------------- */
+function disegnaProgetti() {
+  const box = $('projBoxes');
+  box.innerHTML = '';
+  progetti.forEach(p => {
+    const d = document.createElement('div');
+    d.className = 'box';
+    d.innerHTML =
+      '<h3><span class="dot" style="width:12px;height:12px;border-radius:50%;background:' + p.colore + '"></span>' + p.nome + '</h3>' +
+      '<div class="field"><label>Indirizzo dello script</label><input type="url" value="' + (p.endpoint || '') + '" data-campo="endpoint" autocomplete="off"></div>' +
+      '<div class="field"><label>Chiave</label><input type="text" value="' + (p.chiave || '') + '" data-campo="chiave" autocomplete="off"></div>';
+
+    const btns = document.createElement('div');
+    btns.className = 'row-btns';
+
+    const salvaBtn = document.createElement('button');
+    salvaBtn.className = 'btn btn-solid';
+    salvaBtn.textContent = 'Salva';
+    salvaBtn.onclick = async () => {
+      p.endpoint = d.querySelector('[data-campo="endpoint"]').value.trim();
+      p.chiave = d.querySelector('[data-campo="chiave"]').value.trim();
+      await DB.put('projects', p);
+      avviso('Progetto aggiornato.');
+    };
+
+    const provaBtn = document.createElement('button');
+    provaBtn.className = 'btn';
+    provaBtn.textContent = 'Prova';
+    provaBtn.onclick = async () => {
+      const endpoint = d.querySelector('[data-campo="endpoint"]').value.trim();
+      const chiave = d.querySelector('[data-campo="chiave"]').value.trim();
+      if (!endpoint || !chiave) { avviso('Compila indirizzo e chiave.'); return; }
+      try {
+        const r = await chiama(endpoint, { chiave, azione: 'prova' });
+        avviso(r.ok ? 'Collegato: cartella "' + r.cartella + '"' : 'Rifiutato: ' + r.errore);
+      } catch (e) { avviso('Nessuna risposta dallo script.'); }
+    };
+
+    const elimBtn = document.createElement('button');
+    elimBtn.className = 'btn btn-danger';
+    elimBtn.textContent = 'Elimina';
+    elimBtn.onclick = async () => {
+      if (!confirm('Eliminare "' + p.nome + '"? Gli appunti restano, senza progetto.')) return;
+      await DB.del('projects', p.id);
+      progetti = progetti.filter(x => x.id !== p.id);
+      disegnaProgetti(); disegnaFiltri(); disegna();
+    };
+
+    btns.append(salvaBtn, provaBtn, elimBtn);
+    d.appendChild(btns);
+    box.appendChild(d);
+  });
+}
+
+async function nuovoProgetto() {
+  const nome = $('npNome').value.trim();
+  if (!nome) { avviso('Serve un nome.'); return; }
+  const p = {
+    id: uid(), nome, colore: COLORI[progetti.length % COLORI.length],
+    endpoint: $('npEndpoint').value.trim(), chiave: $('npChiave').value.trim(),
+  };
+  await DB.put('projects', p);
+  progetti.push(p);
+  $('npNome').value = ''; $('npEndpoint').value = ''; $('npChiave').value = '';
+  disegnaProgetti(); disegnaFiltri();
+  avviso('Progetto creato.');
+}
+
+async function esportaConfig() {
+  const cfg = progetti.map(p => ({ nome: p.nome, colore: p.colore, endpoint: p.endpoint || '', chiave: p.chiave || '' }));
+  const testo = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
+  try { await navigator.clipboard.writeText(testo); avviso('Configurazione copiata.'); }
+  catch (e) { prompt('Copia questo codice:', testo); }
+}
+
+async function importaConfig() {
+  const testo = prompt('Incolla qui la configurazione:');
+  if (!testo) return;
+  try {
+    const cfg = JSON.parse(decodeURIComponent(escape(atob(testo.trim()))));
+    for (const c of cfg) {
+      const esistente = progetti.find(p => p.nome === c.nome);
+      const p = esistente || { id: uid(), nome: c.nome, colore: c.colore || COLORI[progetti.length % COLORI.length] };
+      p.endpoint = c.endpoint; p.chiave = c.chiave;
+      await DB.put('projects', p);
+      if (!esistente) progetti.push(p);
+    }
+    disegnaProgetti(); disegnaFiltri();
+    avviso('Configurazione caricata. Ora premi Ripristina.');
+  } catch (e) { avviso('Codice non valido.'); }
+}
+
+/* ---------------------------- Avvisi ------------------------------ */
+let timerAvviso;
+function avviso(msg) {
+  let el = document.querySelector('.toast');
+  if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg;
+  clearTimeout(timerAvviso);
+  timerAvviso = setTimeout(() => el.remove(), 4200);
+}
+
+/* ---------------------------- Eventi ------------------------------ */
+$('tabHome').onclick = () => { vista = 'home'; disegna(); };
+$('tabNotes').onclick = () => { vista = 'note'; disegna(); };
+$('search').oninput = e => { query = e.target.value; disegna(); };
+
+$('fabWrite').onclick = () => apriEditor(null);
+$('fabTalk').onclick = () => { apriEditor(null, null, { noFocus: true }); setTimeout(avviaDettatura, 200); };
+$('btnCancel').onclick = chiudiEditor;
+$('btnSave').onclick = salva;
+$('btnMic').onclick = () => inAscolto ? fermaDettatura() : avviaDettatura();
+$('btnImage').onclick = () => $('inputImage').click();
+$('btnFile').onclick = () => $('inputFile').click();
+$('inputImage').onchange = e => { aggiungiFile(e.target.files); e.target.value = ''; };
+$('inputFile').onchange = e => { aggiungiFile(e.target.files); e.target.value = ''; };
+$('segNota').onclick = () => segnaTipo('nota');
+$('segTask').onclick = () => segnaTipo('task');
+$('prioSeg').onclick = e => { const b = e.target.closest('[data-p]'); if (b) segnaPriorita(b.dataset.p); };
+$('toggleRem').onclick = e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') === 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(!on));
+};
+
+$('btnSettings').onclick = () => { disegnaProgetti(); aggiornaStatoSync(); $('settings').classList.remove('hidden'); };
+$('btnCloseSettings').onclick = () => $('settings').classList.add('hidden');
+$('npAdd').onclick = nuovoProgetto;
+$('btnExportCfg').onclick = esportaConfig;
+$('btnImportCfg').onclick = importaConfig;
+$('btnRestore').onclick = ripristina;
+$('btnSyncNow').onclick = () => sincronizza(false);
+
+document.addEventListener('paste', e => {
+  if (!bozza) return;
+  const files = [...((e.clipboardData && e.clipboardData.files) || [])];
+  if (files.length) { e.preventDefault(); aggiungiFile(files); }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!bozza) leggiCondivisioni();
+  sincronizza(true);
+});
+window.addEventListener('online', () => sincronizza(true));
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+
+init();
+</script>
+</body>
+</html>
