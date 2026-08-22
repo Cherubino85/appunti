@@ -302,6 +302,7 @@
       <div id="syncStatus" class="hint"></div>
       <div class="row-btns">
         <button class="btn" id="btnSyncNow">Invia adesso</button>
+        <button class="btn" id="btnRiprovaVoce">Riprova dettatura in app</button>
       </div>
     </div>
   </div>
@@ -553,6 +554,7 @@ function apriEditor(el, prefill, opts) {
   $('editorText').value = bozza.testo;
   $('interim').textContent = '';
   $('editorWhen').value = bozza.scadenza ? isoLocale(bozza.scadenza) : '';
+  $('micLabel').textContent = dettaturaInApp() ? 'Detta' : 'Tastiera';
   $('toggleRem').setAttribute('aria-pressed', String(!!bozza.promemoria));
   segnaTipo(bozza.tipo);
   segnaPriorita(bozza.priorita || 'media');
@@ -703,6 +705,10 @@ async function condividi(n) {
 /* --------------------------- Dettatura ---------------------------- */
 let recog = null, inAscolto = false;
 
+function dettaturaInApp() {
+  return localStorage.getItem('dettaturaKo') !== '1';
+}
+
 async function avviaDettatura() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { avviso('Dettatura non disponibile qui: usa il microfono della tastiera.'); return; }
@@ -733,10 +739,11 @@ async function avviaDettatura() {
   recog.onerror = e => {
     if (e.error === 'no-speech' || e.error === 'aborted') return;
     inAscolto = false;
-    if (e.error === 'not-allowed') {
-      avviso('Microfono negato all\'app. Intanto puoi dettare col microfono della tastiera: tocca il testo.');
-    } else if (e.error === 'service-not-allowed') {
-      avviso('Motore vocale non disponibile: controlla che "Riconoscimento e sintesi vocale Google" sia attivo tra le app.');
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      localStorage.setItem('dettaturaKo', '1');
+      $('micLabel').textContent = 'Tastiera';
+      avviso('Questo telefono non concede il microfono all\'app. Uso quello della tastiera: eccola.');
+      $('editorText').focus();
     } else if (e.error === 'network') {
       avviso('La dettatura richiede una connessione attiva.');
     } else {
@@ -1065,10 +1072,20 @@ $('tabNotes').onclick = () => { vista = 'note'; disegna(); };
 $('search').oninput = e => { query = e.target.value; disegna(); };
 
 $('fabWrite').onclick = () => apriEditor(null);
-$('fabTalk').onclick = () => { apriEditor(null, null, { noFocus: true }); setTimeout(avviaDettatura, 200); };
+$('fabTalk').onclick = () => {
+  if (dettaturaInApp()) {
+    apriEditor(null, null, { noFocus: true });
+    setTimeout(avviaDettatura, 200);
+  } else {
+    apriEditor(null);
+  }
+};
 $('btnCancel').onclick = chiudiEditor;
 $('btnSave').onclick = salva;
-$('btnMic').onclick = () => inAscolto ? fermaDettatura() : avviaDettatura();
+$('btnMic').onclick = () => {
+  if (!dettaturaInApp()) { $('editorText').focus(); return; }
+  inAscolto ? fermaDettatura() : avviaDettatura();
+};
 $('btnImage').onclick = () => $('inputImage').click();
 $('btnFile').onclick = () => $('inputFile').click();
 $('inputImage').onchange = e => { aggiungiFile(e.target.files); e.target.value = ''; };
@@ -1088,6 +1105,10 @@ $('btnExportCfg').onclick = esportaConfig;
 $('btnImportCfg').onclick = importaConfig;
 $('btnRestore').onclick = ripristina;
 $('btnSyncNow').onclick = () => sincronizza(false);
+$('btnRiprovaVoce').onclick = () => {
+  localStorage.removeItem('dettaturaKo');
+  avviso('Al prossimo appunto riprovo la dettatura dentro l\'app.');
+};
 
 document.addEventListener('paste', e => {
   if (!bozza) return;
