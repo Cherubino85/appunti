@@ -55,6 +55,7 @@
   .chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; white-space: nowrap; }
   .chip .dot { width: 9px; height: 9px; border-radius: 50%; }
   .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .chip-new { border-style: dashed; color: var(--accent); border-color: var(--accent); }
 
   main { padding: 14px 16px 150px; }
   .sec-title { font-family: var(--serif); font-size: 17px; margin: 4px 0 10px; display: flex; align-items: baseline; gap: 8px; }
@@ -85,6 +86,10 @@
   .actions { display: flex; gap: 4px; justify-content: flex-end; margin-top: 8px; }
   .actions button { padding: 7px; border-radius: 9px; color: var(--muted); }
   .actions button:active { background: var(--paper); }
+
+  .ocr { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+  .ocr summary { font-size: 12px; color: var(--muted); cursor: pointer; }
+  .ocr div { margin-top: 6px; font-size: 14px; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
 
   .empty { text-align: center; color: var(--muted); padding: 40px 24px; }
   .empty strong { display: block; font-family: var(--serif); font-size: 18px; color: var(--ink); margin-bottom: 6px; }
@@ -451,7 +456,7 @@ function disegnaAppunti() {
   const visibili = elementi
     .filter(e => e.tipo === 'nota')
     .filter(e => filtro === 'all' || e.progetto === filtro)
-    .filter(e => !q || (e.testo || '').toLowerCase().includes(q))
+    .filter(e => !q || (e.testo || '').toLowerCase().includes(q) || (e.testoImmagini || '').toLowerCase().includes(q))
     .sort((a, b) => b.aggiornato - a.aggiornato);
 
   if (!visibili.length) {
@@ -482,6 +487,18 @@ function disegnaAppunti() {
       th.className = 'thumbs';
       n.allegati.forEach(a => th.appendChild(miniatura(a)));
       el.appendChild(th);
+    }
+
+    if (n.testoImmagini) {
+      const ocr = document.createElement('details');
+      ocr.className = 'ocr';
+      const cap = document.createElement('summary');
+      cap.textContent = 'Testo nell\'immagine';
+      const corpo = document.createElement('div');
+      corpo.textContent = n.testoImmagini;
+      ocr.append(cap, corpo);
+      ocr.onclick = e => e.stopPropagation();
+      el.appendChild(ocr);
     }
 
     const act = document.createElement('div');
@@ -574,6 +591,36 @@ function disegnaChipEditor() {
     b.onclick = () => { bozza.progetto = p.id; disegnaChipEditor(); };
     box.appendChild(b);
   });
+
+  const piu = document.createElement('button');
+  piu.className = 'chip chip-new';
+  piu.textContent = '+ Nuovo progetto';
+  piu.onclick = nuovoAlVolo;
+  box.appendChild(piu);
+}
+
+async function nuovoAlVolo() {
+  const nome = prompt('Nome del nuovo progetto:');
+  if (!nome || !nome.trim()) return;
+
+  // Eredita la destinazione dal progetto selezionato, così archivia da subito.
+  const modello = progettoDi(bozza.progetto) || progetti.find(p => p.endpoint && p.chiave);
+  const p = {
+    id: uid(),
+    nome: nome.trim(),
+    colore: COLORI[progetti.length % COLORI.length],
+    endpoint: modello ? (modello.endpoint || '') : '',
+    chiave: modello ? (modello.chiave || '') : '',
+  };
+
+  await DB.put('projects', p);
+  progetti.push(p);
+  bozza.progetto = p.id;
+  disegnaChipEditor();
+  disegnaFiltri();
+  avviso(p.endpoint
+    ? 'Progetto creato: archivia sullo stesso Drive.'
+    : 'Progetto creato, ma senza destinazione: aggiungila dalle impostazioni.');
 }
 
 function disegnaAllegati() {
@@ -656,9 +703,22 @@ async function condividi(n) {
 /* --------------------------- Dettatura ---------------------------- */
 let recog = null, inAscolto = false;
 
-function avviaDettatura() {
+async function avviaDettatura() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { avviso('Dettatura non disponibile qui: usa il microfono della tastiera.'); return; }
+
+  // Nell'app installata il riconoscimento non chiede il microfono da solo:
+  // lo chiediamo esplicitamente, poi chiudiamo subito la registrazione.
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      const flusso = await navigator.mediaDevices.getUserMedia({ audio: true });
+      flusso.getTracks().forEach(t => t.stop());
+    } catch (err) {
+      avviso('Microfono bloccato da Android: Impostazioni → App → Appunti → Autorizzazioni → Microfono.');
+      return;
+    }
+  }
+
   recog = new SR();
   recog.lang = 'it-IT';
   recog.continuous = true;
@@ -673,12 +733,16 @@ function avviaDettatura() {
     $('interim').textContent = parziale;
   };
   recog.onerror = e => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-      inAscolto = false;
-      avviso('Permesso microfono negato. Concedilo nelle impostazioni del sito.');
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    inAscolto = false;
+    if (e.error === 'not-allowed') {
+      avviso('Microfono negato per questo indirizzo. Nell\'app: menu ⋮ → Informazioni sito → Autorizzazioni.');
+    } else if (e.error === 'service-not-allowed') {
+      avviso('Motore vocale non disponibile: controlla che "Riconoscimento e sintesi vocale Google" sia attivo tra le app.');
     } else if (e.error === 'network') {
-      inAscolto = false;
       avviso('La dettatura richiede una connessione attiva.');
+    } else {
+      avviso('Dettatura interrotta: ' + e.error);
     }
   };
   recog.onend = () => {
@@ -819,6 +883,7 @@ async function sincronizza(silenzioso) {
         if (!el) continue;
         el.sincronizzato = true;
         el.eventId = c.eventId || '';
+        if (c.testoImmagini) el.testoImmagini = c.testoImmagini;
         if (c.allegati) {
           el.allegati = (el.allegati || []).map((a, i) => Object.assign({}, a, { fileId: (c.allegati[i] || {}).fileId || a.fileId }));
         }
@@ -949,9 +1014,11 @@ function disegnaProgetti() {
 async function nuovoProgetto() {
   const nome = $('npNome').value.trim();
   if (!nome) { avviso('Serve un nome.'); return; }
+  const modello = progetti.find(p => p.endpoint && p.chiave);
   const p = {
     id: uid(), nome, colore: COLORI[progetti.length % COLORI.length],
-    endpoint: $('npEndpoint').value.trim(), chiave: $('npChiave').value.trim(),
+    endpoint: $('npEndpoint').value.trim() || (modello ? modello.endpoint : ''),
+    chiave: $('npChiave').value.trim() || (modello ? modello.chiave : ''),
   };
   await DB.put('projects', p);
   progetti.push(p);
