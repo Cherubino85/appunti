@@ -1,6 +1,6 @@
 importScripts('./db.js');
 
-const CACHE = 'appunti-v7';
+const CACHE = 'appunti-v8';
 const SHELL = ['./', './index.html', './db.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {

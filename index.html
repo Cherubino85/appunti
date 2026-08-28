@@ -29,6 +29,7 @@
   button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
   input, textarea, select { font: inherit; color: inherit; }
   .hidden { display: none !important; }
+  .toast .annulla { color: #9FD5C6; font-weight: 600; text-decoration: underline; margin-left: 6px; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   header { position: sticky; top: 0; z-index: 20; background: var(--paper); padding: calc(env(safe-area-inset-top) + 14px) 16px 0; border-bottom: 1px solid var(--line); }
@@ -87,6 +88,12 @@
   .actions button { padding: 7px; border-radius: 9px; color: var(--muted); }
   .actions button:active { background: var(--paper); }
 
+  #editorTitolo { width: 100%; border: none; outline: none; background: transparent;
+    font-family: var(--serif); font-size: 21px; font-weight: 600; padding: 8px 0 4px; }
+  #editorTitolo::placeholder { color: var(--muted); font-weight: 400; }
+  .ordina { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; font-size: 13px; color: var(--muted); }
+  .ordina select { flex: 1; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; outline: none; font-size: 14px; color: var(--ink); }
+  .titolo-nota { font-family: var(--serif); font-size: 17px; font-weight: 600; word-break: break-word; }
   .ocr { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
   .ocr summary { font-size: 12px; color: var(--muted); cursor: pointer; }
   .ocr div { margin-top: 6px; font-size: 14px; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
@@ -166,6 +173,7 @@
   <div class="tabs">
     <button class="tab" id="tabHome" aria-selected="true">Oggi</button>
     <button class="tab" id="tabNotes" aria-selected="false">Appunti</button>
+    <button class="tab hidden" id="tabTrash" aria-selected="false">Cestino</button>
   </div>
   <div class="subhead hidden" id="subhead">
     <div class="search">
@@ -173,6 +181,15 @@
       <input id="search" type="search" placeholder="Cerca negli appunti" autocomplete="off">
     </div>
     <div class="chips" id="filterChips"></div>
+    <div class="ordina">
+      <label for="ordine">Ordina per</label>
+      <select id="ordine">
+        <option value="modifica">Ultima modifica</option>
+        <option value="creazione">Data di creazione</option>
+        <option value="titolo">Titolo A-Z</option>
+        <option value="progetto">Progetto</option>
+      </select>
+    </div>
   </div>
 </header>
 
@@ -186,9 +203,19 @@
       <div class="sec-title">Da fare <span id="todoCount"></span></div>
       <div id="todoList"></div>
     </section>
+    <section class="sec hidden" id="secFatti">
+      <div class="sec-title">Fatti di recente <span id="fattiCount"></span></div>
+      <div id="fattiList"></div>
+    </section>
   </div>
   <div id="viewNotes" class="hidden">
     <div id="notesList"></div>
+  </div>
+  <div id="viewTrash" class="hidden">
+    <div class="row-btns" style="margin-bottom:14px">
+      <button class="btn btn-danger" id="btnSvuota">Elimina definitivamente tutto</button>
+    </div>
+    <div id="trashList"></div>
   </div>
 </main>
 
@@ -214,6 +241,7 @@
       <button id="segTask" aria-pressed="false">Task</button>
     </div>
     <div class="chips" id="editorChips"></div>
+    <input type="text" id="editorTitolo" placeholder="Titolo" autocomplete="off">
     <textarea id="editorText" placeholder="Scrivi qui…"></textarea>
     <div class="interim" id="interim"></div>
     <div id="recBadge" class="rec-badge hidden"><span class="pulse"></span> In ascolto…</div>
@@ -241,6 +269,10 @@
     </div>
 
     <div class="att" id="attList"></div>
+    <details class="ocr hidden" id="ocrBox">
+      <summary>Testo nell'immagine</summary>
+      <div id="ocrTesto"></div>
+    </details>
   </div>
   <div class="toolbar">
     <button class="tool tool-mic" id="btnMic">
@@ -319,6 +351,7 @@ let elementi = [];
 let vista = 'home';
 let filtro = 'all';
 let query = '';
+let ordine = localStorage.getItem('ordine') || 'modifica';
 let bozza = null;
 let urlTemp = [];
 let sincronizzando = false;
@@ -327,6 +360,7 @@ let sincronizzando = false;
 async function init() {
   progetti = await DB.all('projects');
   elementi = await DB.all('items');
+  $('ordine').value = ordine;
   disegnaFiltri();
   disegna();
   aggiornaStatoSync();
@@ -335,6 +369,14 @@ async function init() {
 }
 
 function progettoDi(id) { return progetti.find(p => p.id === id); }
+
+function titoloAutomatico(testo) {
+  const prima = (testo || '').split('\n').map(r => r.trim()).find(Boolean) || '';
+  if (!prima) return 'Senza titolo';
+  const parole = prima.split(/\s+/);
+  const breve = parole.slice(0, 7).join(' ');
+  return parole.length > 7 ? breve + '…' : breve;
+}
 
 /* ----------------------------- Utilità ---------------------------- */
 function fmtData(ts) {
@@ -384,15 +426,25 @@ function disegna() {
   liberaUrl();
   $('viewHome').classList.toggle('hidden', vista !== 'home');
   $('viewNotes').classList.toggle('hidden', vista !== 'note');
+  $('viewTrash').classList.toggle('hidden', vista !== 'cestino');
   $('subhead').classList.toggle('hidden', vista !== 'note');
-  $('pageTitle').textContent = vista === 'home' ? 'Oggi' : 'Appunti';
+  $('pageTitle').textContent = vista === 'home' ? 'Oggi' : (vista === 'note' ? 'Appunti' : 'Cestino');
   $('tabHome').setAttribute('aria-selected', String(vista === 'home'));
   $('tabNotes').setAttribute('aria-selected', String(vista === 'note'));
-  if (vista === 'home') disegnaHome(); else disegnaAppunti();
+  $('tabTrash').setAttribute('aria-selected', String(vista === 'cestino'));
+
+  const nelCestino = elementi.filter(e => e.cestinato).length;
+  $('tabTrash').classList.toggle('hidden', nelCestino === 0);
+  $('tabTrash').textContent = 'Cestino (' + nelCestino + ')';
+  if (!nelCestino && vista === 'cestino') vista = 'note';
+
+  if (vista === 'home') disegnaHome();
+  else if (vista === 'note') disegnaAppunti();
+  else disegnaCestino();
 }
 
 function disegnaHome() {
-  const task = elementi.filter(e => e.tipo === 'task' && !e.fatto);
+  const task = elementi.filter(e => e.tipo === 'task' && !e.fatto && !e.cestinato);
   const conData = task.filter(t => t.scadenza).sort((a, b) => new Date(a.scadenza) - new Date(b.scadenza));
   const pesi = { alta: 0, media: 1, bassa: 2 };
   const senzaData = task.filter(t => !t.scadenza).sort((a, b) => (pesi[a.priorita] ?? 1) - (pesi[b.priorita] ?? 1) || b.aggiornato - a.aggiornato);
@@ -406,6 +458,15 @@ function disegnaHome() {
   $('todoCount').textContent = senzaData.length ? senzaData.length : '';
   if (!senzaData.length) todo.innerHTML = '<div class="empty">Niente in attesa.</div>';
   senzaData.forEach(t => todo.appendChild(cardTask(t)));
+
+  const fatti = elementi
+    .filter(e => e.tipo === 'task' && e.fatto && !e.cestinato)
+    .sort((a, b) => b.aggiornato - a.aggiornato)
+    .slice(0, 10);
+  const box = $('fattiList'); box.innerHTML = '';
+  $('secFatti').classList.toggle('hidden', fatti.length === 0);
+  $('fattiCount').textContent = fatti.length ? fatti.length : '';
+  fatti.forEach(t => box.appendChild(cardTask(t)));
 }
 
 function cardTask(t) {
@@ -450,15 +511,74 @@ function cardTask(t) {
   return el;
 }
 
+function confrontaOrdine(a, b) {
+  if (ordine === 'creazione') return b.creato - a.creato;
+  if (ordine === 'titolo') {
+    const ta = (a.titolo || titoloAutomatico(a.testo)).toLowerCase();
+    const tb = (b.titolo || titoloAutomatico(b.testo)).toLowerCase();
+    return ta.localeCompare(tb, 'it');
+  }
+  if (ordine === 'progetto') {
+    const pa = (progettoDi(a.progetto) || {}).nome || 'zzz';
+    const pb = (progettoDi(b.progetto) || {}).nome || 'zzz';
+    return pa.localeCompare(pb, 'it') || b.aggiornato - a.aggiornato;
+  }
+  return b.aggiornato - a.aggiornato;
+}
+
+function disegnaCestino() {
+  const lista = $('trashList');
+  lista.innerHTML = '';
+  const cestinati = elementi.filter(e => e.cestinato).sort((a, b) => (b.cestinatoIl || 0) - (a.cestinatoIl || 0));
+
+  if (!cestinati.length) {
+    lista.innerHTML = '<div class="empty"><strong>Cestino vuoto</strong>Gli appunti eliminati restano qui finché non li togli di mezzo.</div>';
+    return;
+  }
+
+  cestinati.forEach(n => {
+    const p = progettoDi(n.progetto);
+    const el = document.createElement('article');
+    el.className = 'card';
+    if (p) el.style.setProperty('--c', p.colore);
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.innerHTML = '<span class="proj">' + (p ? p.nome : 'Senza progetto') + '</span><span>·</span><span>' +
+      (n.tipo === 'task' ? 'task' : 'appunto') + '</span>';
+    el.appendChild(meta);
+
+    const t = document.createElement('div');
+    t.className = 'titolo-nota';
+    t.textContent = n.titolo || titoloAutomatico(n.testo);
+    el.appendChild(t);
+
+    const act = document.createElement('div');
+    act.className = 'row-btns';
+    const rip = document.createElement('button');
+    rip.className = 'btn';
+    rip.textContent = 'Ripristina';
+    rip.onclick = () => ripristinaDalCestino(n);
+    const canc = document.createElement('button');
+    canc.className = 'btn btn-danger';
+    canc.textContent = 'Elimina definitivamente';
+    canc.onclick = () => eliminaPerSempre(n);
+    act.append(rip, canc);
+    el.appendChild(act);
+
+    lista.appendChild(el);
+  });
+}
+
 function disegnaAppunti() {
   const lista = $('notesList');
   lista.innerHTML = '';
   const q = query.trim().toLowerCase();
   const visibili = elementi
-    .filter(e => e.tipo === 'nota')
+    .filter(e => e.tipo === 'nota' && !e.cestinato)
     .filter(e => filtro === 'all' || e.progetto === filtro)
-    .filter(e => !q || (e.testo || '').toLowerCase().includes(q) || (e.testoImmagini || '').toLowerCase().includes(q))
-    .sort((a, b) => b.aggiornato - a.aggiornato);
+    .filter(e => !q || (e.titolo || '').toLowerCase().includes(q) || (e.testo || '').toLowerCase().includes(q) || (e.testoImmagini || '').toLowerCase().includes(q))
+    .sort(confrontaOrdine);
 
   if (!visibili.length) {
     lista.innerHTML = '<div class="empty"><strong>Nessun appunto qui</strong>Tocca il microfono per dettare, la matita per scrivere.</div>';
@@ -476,30 +596,16 @@ function disegnaAppunti() {
     meta.innerHTML = '<span class="proj">' + (p ? p.nome : 'Senza progetto') + '</span><span>·</span><span>' + fmtData(n.aggiornato) + '</span>' + (n.sincronizzato ? '' : '<span>· da inviare</span>');
     el.appendChild(meta);
 
-    if (n.testo) {
-      const t = document.createElement('div');
-      t.className = 'body-text clamp';
-      t.textContent = n.testo;
-      el.appendChild(t);
-    }
+    const t = document.createElement('div');
+    t.className = 'titolo-nota';
+    t.textContent = n.titolo || titoloAutomatico(n.testo);
+    el.appendChild(t);
 
     if (n.allegati && n.allegati.length) {
       const th = document.createElement('div');
       th.className = 'thumbs';
       n.allegati.forEach(a => th.appendChild(miniatura(a)));
       el.appendChild(th);
-    }
-
-    if (n.testoImmagini) {
-      const ocr = document.createElement('details');
-      ocr.className = 'ocr';
-      const cap = document.createElement('summary');
-      cap.textContent = 'Testo nell\'immagine';
-      const corpo = document.createElement('div');
-      corpo.textContent = n.testoImmagini;
-      ocr.append(cap, corpo);
-      ocr.onclick = e => e.stopPropagation();
-      el.appendChild(ocr);
     }
 
     const act = document.createElement('div');
@@ -541,6 +647,7 @@ function apriEditor(el, prefill, opts) {
     ? Object.assign({}, el, { allegati: [...(el.allegati || [])] })
     : {
         tipo: (opts && opts.tipo) || (vista === 'home' ? 'task' : 'nota'),
+        titolo: '',
         testo: (prefill && prefill.testo) || '',
         progetto: progettoPredefinito(),
         priorita: 'media',
@@ -551,6 +658,7 @@ function apriEditor(el, prefill, opts) {
       };
 
   $('editorTitle').textContent = el ? 'Modifica' : 'Nuovo';
+  $('editorTitolo').value = bozza.titolo || '';
   $('editorText').value = bozza.testo;
   $('interim').textContent = '';
   $('editorWhen').value = bozza.scadenza ? isoLocale(bozza.scadenza) : '';
@@ -560,6 +668,8 @@ function apriEditor(el, prefill, opts) {
   segnaPriorita(bozza.priorita || 'media');
   disegnaChipEditor();
   disegnaAllegati();
+  $('ocrBox').classList.toggle('hidden', !bozza.testoImmagini);
+  $('ocrTesto').textContent = bozza.testoImmagini || '';
   $('sheet').classList.remove('hidden');
   if (!el && !(opts && opts.noFocus)) setTimeout(() => $('editorText').focus(), 80);
 }
@@ -648,6 +758,7 @@ function chiudiEditor() {
 async function salva() {
   bozza.testo = $('editorText').value.trim();
   if (!bozza.testo && !bozza.allegati.length) { chiudiEditor(); return; }
+  bozza.titolo = $('editorTitolo').value.trim() || titoloAutomatico(bozza.testo);
 
   const quando = $('editorWhen').value;
   bozza.scadenza = bozza.tipo === 'task' && quando ? new Date(quando).toISOString() : '';
@@ -682,12 +793,40 @@ async function completa(t) {
   elementi = elementi.map(x => x.id === el.id ? el : x);
   disegna();
   sincronizza(true);
+  if (el.fatto) avvisoConAnnulla('Fatto. Lo trovi in "Fatti di recente".', () => completa(el));
 }
 
 async function elimina(n) {
-  if (!confirm('Eliminare questo appunto? La copia su Drive resta.')) return;
+  const el = Object.assign({}, n, { cestinato: true, cestinatoIl: Date.now(), aggiornato: Date.now(), sincronizzato: false });
+  await DB.put('items', el);
+  elementi = elementi.map(x => x.id === el.id ? el : x);
+  disegna();
+  sincronizza(true);
+  avvisoConAnnulla('Spostato nel cestino.', () => ripristinaDalCestino(el));
+}
+
+async function ripristinaDalCestino(n) {
+  const el = Object.assign({}, n, { cestinato: false, cestinatoIl: 0, aggiornato: Date.now(), sincronizzato: false });
+  await DB.put('items', el);
+  elementi = elementi.map(x => x.id === el.id ? el : x);
+  disegna();
+  sincronizza(true);
+}
+
+async function eliminaPerSempre(n) {
+  if (!confirm('Eliminare per sempre "' + (n.titolo || titoloAutomatico(n.testo)) + '" dal telefono?\n\nLa riga resta nell\'archivio su Drive, segnata come cestinata.')) return;
   await DB.del('items', n.id);
   elementi = elementi.filter(x => x.id !== n.id);
+  disegna();
+}
+
+async function svuotaCestino() {
+  const cestinati = elementi.filter(e => e.cestinato);
+  if (!cestinati.length) return;
+  if (!confirm('Eliminare per sempre ' + cestinati.length + ' elementi dal telefono?\n\nLe righe restano nell\'archivio su Drive, segnate come cestinate.')) return;
+  for (const n of cestinati) await DB.del('items', n.id);
+  elementi = elementi.filter(e => !e.cestinato);
+  vista = 'note';
   disegna();
 }
 
@@ -873,6 +1012,7 @@ async function sincronizza(silenzioso) {
         }
         payload.elementi.push({
           id: e.id, tipo: e.tipo, progetto: p.nome, testo: e.testo,
+          titolo: e.titolo || '', cestinato: !!e.cestinato,
           priorita: e.priorita || '', scadenza: e.scadenza || '',
           fatto: !!e.fatto, promemoria: !!e.promemoria,
           creato: e.creato, aggiornato: e.aggiornato,
@@ -945,6 +1085,8 @@ async function ripristina() {
           id: remoto.id, tipo: remoto.tipo, progetto: p.id, testo: remoto.testo,
           priorita: remoto.priorita, scadenza: remoto.scadenza, fatto: remoto.fatto,
           promemoria: remoto.promemoria, eventId: remoto.eventId,
+          titolo: remoto.titolo || titoloAutomatico(remoto.testo),
+          cestinato: !!remoto.cestinato, testoImmagini: remoto.testoImmagini || '',
           creato: remoto.creato, aggiornato: remoto.aggiornato,
           allegati, sincronizzato: true,
         };
@@ -1058,6 +1200,19 @@ async function importaConfig() {
 
 /* ---------------------------- Avvisi ------------------------------ */
 let timerAvviso;
+function avvisoConAnnulla(msg, azione) {
+  let el = document.querySelector('.toast');
+  if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg + ' ';
+  const b = document.createElement('button');
+  b.className = 'annulla';
+  b.textContent = 'Annulla';
+  b.onclick = () => { el.remove(); azione(); };
+  el.appendChild(b);
+  clearTimeout(timerAvviso);
+  timerAvviso = setTimeout(() => el.remove(), 6000);
+}
+
 function avviso(msg) {
   let el = document.querySelector('.toast');
   if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
@@ -1069,6 +1224,9 @@ function avviso(msg) {
 /* ---------------------------- Eventi ------------------------------ */
 $('tabHome').onclick = () => { vista = 'home'; disegna(); };
 $('tabNotes').onclick = () => { vista = 'note'; disegna(); };
+$('tabTrash').onclick = () => { vista = 'cestino'; disegna(); };
+$('btnSvuota').onclick = svuotaCestino;
+$('ordine').onchange = e => { ordine = e.target.value; localStorage.setItem('ordine', ordine); disegna(); };
 $('search').oninput = e => { query = e.target.value; disegna(); };
 
 $('fabWrite').onclick = () => apriEditor(null);
